@@ -15,3 +15,8 @@ type Alumni struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
+
+type AlumniResponse struct {
+	Data []Alumni `json: "data"`
+	Meta MetaInfo `json: "meta"`
+}

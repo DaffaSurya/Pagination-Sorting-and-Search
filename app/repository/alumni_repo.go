@@ -3,11 +3,13 @@ package repository
 import (
 	"crud-app/app/models"
 	"database/sql"
+	"fmt"
+
 )
 
 type AlumniRepository interface {
-	FindAll() ([]models.Alumni, error)
 	FindByID(id int) (*models.Alumni, error)
+	GetAlumni(search, sortBy, order string, page, limit int) ([]models.Alumni, int, error)
 	Create(a *models.Alumni) error
 	Update(id int, a *models.Alumni) error
 	Delete(id int) error
@@ -19,20 +21,64 @@ func NewAlumniRepository(db *sql.DB) AlumniRepository {
 	return &alumniPostgres{db}
 }
 
-func (r *alumniPostgres) FindAll() ([]models.Alumni, error) {
-	rows, err := r.db.Query("SELECT id, nama, email FROM alumni")
-	if err != nil {
-		return nil, err
+func (r *alumniPostgres) GetAlumni(search, sortBy, order string, page, limit int) ([]models.Alumni, int, error) {
+	var alumni []models.Alumni
+	var total int
+
+	if page < 1 {
+	   page = 1
 	}
+
+	if limit < 1 {
+	   limit = 10 
+	}
+
+	offset := (page - 1) * limit
+
+	allowedSort := map[string]bool{"id": true, "nama": true, "angkatan": true, "jurusan":true, "email": true}
+
+	if !allowedSort[sortBy] {
+		sortBy = "id"
+	}
+	if order != "asc" && order != "desc" {
+		order = "asc"
+	}
+
+	query := `SELECT id, nama, angkatan, jurusan, email FROM alumni WHERE 1=1`
+	args := []interface{}{}
+
+	if search != "" {
+		query += " AND (nama ILIKE $1 OR jurusan ILIKE $2 OR CAST(angkatan AS TEXT) ILIKE $3 OR email ILIKE $4)"
+		args = append(args, "%"+search+"%", "%"+search+"%", "%"+search+"%", "%"+search+"%")
+	}
+
+	countQuery := "SELECT COUNT(*) FROM (" + query + ") AS sub"
+	if len(args) > 0 {
+		if err := r.db.QueryRow(countQuery, args...).Scan(&total); err != nil {
+			return nil, 0, err
+		}
+	} else {
+		if err := r.db.QueryRow(countQuery).Scan(&total); err != nil {
+			return nil, 0, err
+		}
+	}
+
+	query = fmt.Sprintf("%s ORDER BY %s %s LIMIT %d OFFSET %d", query, sortBy, order, limit, offset)
+	rows, err := r.db.Query(query, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+
 	defer rows.Close()
 
-	var list []models.Alumni
 	for rows.Next() {
 		var a models.Alumni
-		rows.Scan(&a.ID, &a.Nama, &a.Email)
-		list = append(list, a)
+		if err := rows.Scan(&a.ID, &a.Nama, &a.Angkatan, &a.Jurusan, &a.Email); err != nil {
+				return nil, 0, err
+		}
+		alumni = append(alumni,a)
 	}
-	return list, nil
+		return alumni, total, nil
 }
 
 func (r *alumniPostgres) FindByID(id int) (*models.Alumni, error) {

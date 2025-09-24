@@ -1,16 +1,17 @@
 package repository
 
 import (
-	
 	"crud-app/app/models"
 	"database/sql"
+	"fmt"
 )
 type PekerjaanRepository interface {
 	FindByAlumni(alumniID int) ([]models.Pekerjaan, error)
-	FindAllPekerjaan() ([]models.Pekerjaan, error)
+	// FindAllPekerjaan() ([]models.Pekerjaan, error)
 	Create(p *models.Pekerjaan) error
 	Update(id int, p *models.Pekerjaan) error
 	Delete(id int) error
+	GetPekerjaan(search, sortBy, order string, page, limit int) ([]models.Pekerjaan, int, error)
 }
 
 type pekerjaanPostgres struct{ db *sql.DB }
@@ -52,18 +53,91 @@ func (r *pekerjaanPostgres) Delete(id int) error {
 }
 
 
-func (r *pekerjaanPostgres) FindAllPekerjaan() ([]models.Pekerjaan, error) {
-	rows, err := r.db.Query("SELECT id, nama_perusahaan, posisi_jabatan FROM pekerjaan_alumni")
+func (r *pekerjaanPostgres) GetPekerjaan(search, sortBy, order string, page, limit int) ([]models.Pekerjaan, int, error) {
+	var Pekerjaan []models.Pekerjaan
+	var total int
+
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 10
+	}
+	offset := (page - 1) * limit
+
+	allowedSort := map[string]bool{
+		"id": true, "alumni_id": true, "nama_perusahaan": true,
+		"posisi_jabatan": true, "bidang_industri": true,
+		"lokasi_kerja": true, "gaji_range": true,
+	}
+	if !allowedSort[sortBy] {
+		sortBy = "id"
+	}
+	if order != "asc" && order != "desc" {
+		order = "asc"
+	}
+
+	base := "FROM pekerjaan_alumni WHERE 1=1"
+	args := []interface{}{}
+	idx := 1
+
+	if search != "" {
+		base += fmt.Sprintf(` AND (
+			CAST(alumni_id AS TEXT) ILIKE $%d OR
+			nama_perusahaan ILIKE $%d OR 
+			posisi_jabatan ILIKE $%d OR 
+			bidang_industri ILIKE $%d OR 
+			lokasi_kerja ILIKE $%d OR 
+			gaji_range ILIKE $%d
+		)`, idx, idx+1, idx+2, idx+3, idx+4, idx+5)
+
+		args = append(args,
+			"%"+search+"%",
+			"%"+search+"%",
+			"%"+search+"%",
+			"%"+search+"%",
+			"%"+search+"%",
+			"%"+search+"%",
+		)
+		idx += 6
+	}
+
+	// hitung total data
+	countQuery := "SELECT COUNT(*) " + base
+	if err := r.db.QueryRow(countQuery, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	// ambil data dengan pagination & sorting
+	dataQuery := fmt.Sprintf(`
+		SELECT id, alumni_id, nama_perusahaan, posisi_jabatan, bidang_industri, lokasi_kerja, gaji_range 
+		%s ORDER BY %s %s LIMIT $%d OFFSET $%d`,
+		base, sortBy, order, idx, idx+1)
+
+	args = append(args, limit, offset)
+
+	rows, err := r.db.Query(dataQuery, args...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 
-	var list []models.Pekerjaan
 	for rows.Next() {
-		var a models.Pekerjaan
-		rows.Scan(&a.ID, &a.Nama_Perusahaan, &a.Posisi_jabatan)
-		list = append(list, a)
+		var p models.Pekerjaan
+		if err := rows.Scan(
+			&p.ID,
+			&p.Alumni_ID,
+			&p.Nama_Perusahaan,
+			&p.Posisi_jabatan,
+			&p.Bidang_industri,
+			&p.Lokasi_kerja,
+			&p.Gaji_range,
+		); err != nil {
+			return nil, 0, err
+		}
+		Pekerjaan = append(Pekerjaan, p)
 	}
-	return list, nil
+
+	return Pekerjaan, total, nil
 }
+ 

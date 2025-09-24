@@ -24,9 +24,10 @@ func main() {
 	authService := service.NewAuthService(userRepo)
 	alumniService := service.NewAlumniService(alumniRepo)
 	PekerjaanService := service.NewPekerjaanService(pekerjaanRepo)
+	userService := service.NewUserHandler(userRepo)
 	r := mux.NewRouter()
 
-	routes.UserRoutes(r, PekerjaanService, alumniService, authService, &userRepo)
+	routes.UserRoutes(r, PekerjaanService, alumniService, authService, &userRepo, userService)
 	// Run server
 	port := os.Getenv("PORT")
 	if port == "" {

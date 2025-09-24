@@ -9,12 +9,11 @@ import (
 	"github.com/gorilla/mux"
 )
 
-func UserRoutes(r *mux.Router, PekerjaanService *service.PekerjaanService, alumniService *service.AlumniService, authService *service.AuthService, userRepo *repository.UserRepository) {
+func UserRoutes(r *mux.Router, PekerjaanService *service.PekerjaanService, alumniService *service.AlumniService, authService *service.AuthService, userRepo *repository.UserRepository, userService *service.UserService) {
 	r.HandleFunc("/register", authService.Register).Methods("POST")
 	r.HandleFunc("/login", authService.Login).Methods("POST")
 
 	// Alumni routes
-	r.Handle("/alumni", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(alumniService.GetAll))).Methods("GET")
 	r.Handle("/alumni/{id}", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(alumniService.GetByID))).Methods("GET")
 
 	r.Handle("/alumni", middleware.AuthMiddleware(*userRepo,
@@ -27,7 +26,6 @@ func UserRoutes(r *mux.Router, PekerjaanService *service.PekerjaanService, alumn
 		middleware.RoleMiddleware("admin", http.HandlerFunc(alumniService.Delete)))).Methods("DELETE")
 
 	// Pekerjaan routes
-	r.Handle("/pekerjaan", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(PekerjaanService.GetAll))).Methods("GET")
 	r.Handle("/pekerjaan/{alumni_id}", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(PekerjaanService.GetByAlumni))).Methods("GET")
 	r.Handle("/pekerjaan", middleware.AuthMiddleware(*userRepo,
 		middleware.RoleMiddleware("admin", http.HandlerFunc(PekerjaanService.Create)))).Methods("POST")
@@ -35,4 +33,10 @@ func UserRoutes(r *mux.Router, PekerjaanService *service.PekerjaanService, alumn
 		middleware.RoleMiddleware("admin", http.HandlerFunc(PekerjaanService.Update)))).Methods("PUT")
 	r.Handle("/pekerjaan/{id}", middleware.AuthMiddleware(*userRepo,
 		middleware.RoleMiddleware("admin", http.HandlerFunc(PekerjaanService.Delete)))).Methods("DELETE")
+	
+
+	// Routing with pagination , sort by dll
+	r.Handle("/users", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(userService.GetUsers))).Methods("GET")
+	r.Handle("/alumni", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(alumniService.GetAlumni))).Methods("GET")
+	r.Handle("/PekerjaanAlumni", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(PekerjaanService.GetPekerjaan))).Methods("GET")
 }

@@ -64,11 +64,55 @@ func (h *PekerjaanService) Delete(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"message": "Deleted successfully"})
 }
 
-func (h *PekerjaanService) GetAll(w http.ResponseWriter, r *http.Request) {
-	pekerjaan, err := h.repo.FindAllPekerjaan()
+// func (h *PekerjaanService) GetAll(w http.ResponseWriter, r *http.Request) {
+// 	pekerjaan, err := h.repo.FindAllPekerjaan()
+// 	if err != nil {
+// 		http.Error(w, err.Error(), http.StatusInternalServerError)
+// 		return
+// 	}
+// 	json.NewEncoder(w).Encode(pekerjaan)
+// }
+ 
+
+func (h *PekerjaanService) GetPekerjaan(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	page, _ := strconv.Atoi(q.Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	if limit < 1 {
+		limit = 10
+	}
+	search := q.Get("search")
+	sortBy := q.Get("sortBy")
+	if sortBy == "" {
+		sortBy = "id"
+	}
+	order := q.Get("order")
+	if order == "" {
+		order = "asc"
+	}
+
+	data, total, err := h.repo.GetPekerjaan(search, sortBy, order, page, limit)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	json.NewEncoder(w).Encode(pekerjaan)
+
+		resp := map[string]interface{}{
+		"data": data,
+		"meta": map[string]interface{}{
+			"page":   page,
+			"limit":  limit,
+			"total":  total,
+			"pages":  (total + limit - 1) / limit,
+			"sortBy": sortBy,
+			"order":  order,
+			"search": search,
+		},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
 }

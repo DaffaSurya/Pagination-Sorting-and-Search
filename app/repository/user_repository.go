@@ -11,7 +11,7 @@ type UserRepository interface {
 	GetByID(id int) (*models.User, error)
 	Create(user *models.User) error
 	GetUser(search, sortBy, order string, page, limit int) ([]models.User, int, error)
-		
+	SoftDelete(id int) error
 }
 
 type userRepository struct{ DB *sql.DB }
@@ -108,6 +108,24 @@ func (r *userRepository) GetUser(search, sortBy, order string, page, limit int) 
 
 	return users, total, nil
 }
+
+
+func (r *userRepository) SoftDelete(id int) error {
+	query := `UPDATE users SET is_delete = NOW() WHERE id = $1`
+	 res, err := r.DB.Exec(query, id)
+	 
+	 if err != nil {
+		return err
+	 }
+
+	 rows, _ := res.RowsAffected()
+	 if rows == 0 {
+		return fmt.Errorf("user not found")
+	 }
+
+    return err
+}
+
 
 
 

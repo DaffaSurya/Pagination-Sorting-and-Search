@@ -105,3 +105,4 @@ func (r *alumniPostgres) Delete(id int) error {
 	_, err := r.db.Exec("DELETE FROM alumni WHERE id=$1", id)
 	return err
 }
+

@@ -31,12 +31,20 @@ func UserRoutes(r *mux.Router, PekerjaanService *service.PekerjaanService, alumn
 		middleware.RoleMiddleware("admin", http.HandlerFunc(PekerjaanService.Create)))).Methods("POST")
 	r.Handle("/pekerjaan/{id}", middleware.AuthMiddleware(*userRepo,
 		middleware.RoleMiddleware("admin", http.HandlerFunc(PekerjaanService.Update)))).Methods("PUT")
-	r.Handle("/pekerjaan/{id}", middleware.AuthMiddleware(*userRepo,
-		middleware.RoleMiddleware("admin", http.HandlerFunc(PekerjaanService.Delete)))).Methods("DELETE")
+	// r.Handle("/pekerjaan/{id}", middleware.AuthMiddleware(*userRepo,
+	// 	middleware.RoleMiddleware("admin", http.HandlerFunc(PekerjaanService.Delete)))).Methods("DELETE")
+	r.Handle("/pekerjaan/{id}", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(PekerjaanService.GetByID))).Methods("GET")
 	
 
+	r.Handle("/Users/{id}", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(userService.SoftDeleteUser))).Methods("DELETE")
 	// Routing with pagination , sort by dll
 	r.Handle("/users", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(userService.GetUsers))).Methods("GET")
 	r.Handle("/alumni", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(alumniService.GetAlumni))).Methods("GET")
-	r.Handle("/PekerjaanAlumni", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(PekerjaanService.GetPekerjaan))).Methods("GET")
+	r.Handle("/pekerjaan", middleware.AuthMiddleware(*userRepo, http.HandlerFunc(PekerjaanService.GetPekerjaan))).Methods("GET")
+	
+
+r.Handle("/pekerjaan/{id}", 
+    middleware.AuthMiddleware(*userRepo, http.HandlerFunc(PekerjaanService.SoftDeletePekerjaan)),
+).Methods("DELETE")
+
 }

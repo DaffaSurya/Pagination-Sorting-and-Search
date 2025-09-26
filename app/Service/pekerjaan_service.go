@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
+	// "github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/mux"
 )
 
@@ -19,6 +20,8 @@ func NewPekerjaanService(r repository.PekerjaanRepository) *PekerjaanService {
 }
 
 func (h *PekerjaanService) GetByAlumni(w http.ResponseWriter, r *http.Request) {
+	// vars := mux.Vars(r)
+    // alumniID := vars["alumni_id"]
 	alumniID, _ := strconv.Atoi(mux.Vars(r)["alumni_id"])
 	data, err := h.repo.FindByAlumni(alumniID)
 	if err != nil {
@@ -41,6 +44,23 @@ func (h *PekerjaanService) Create(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(p)
 }
 
+func (h *PekerjaanService) GetByID(w http.ResponseWriter, r *http.Request) {
+    id, err := strconv.Atoi(mux.Vars(r)["id"])
+    if err != nil {
+        http.Error(w, "Invalid ID", http.StatusBadRequest)
+        return
+    }
+
+    pekerjaan, err := h.repo.FindByPekerjaanID(id)
+    if err != nil {
+        http.Error(w, "Data not found", http.StatusNotFound)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(pekerjaan)
+}
+
 func (h *PekerjaanService) Update(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(mux.Vars(r)["id"])
 	var p models.Pekerjaan
@@ -55,14 +75,14 @@ func (h *PekerjaanService) Update(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"message": "Updated successfully"})
 }
 
-func (h *PekerjaanService) Delete(w http.ResponseWriter, r *http.Request) {
-	id, _ := strconv.Atoi(mux.Vars(r)["id"])
-	if err := h.repo.Delete(id); err != nil {
-		http.Error(w, "Failed to delete pekerjaan", http.StatusInternalServerError)
-		return
-	}
-	json.NewEncoder(w).Encode(map[string]string{"message": "Deleted successfully"})
-}
+// func (h *PekerjaanService) Delete(w http.ResponseWriter, r *http.Request) {
+// 	id, _ := strconv.Atoi(mux.Vars(r)["id"])
+// 	if err := h.repo.Delete(id); err != nil {
+// 		http.Error(w, "Failed to delete pekerjaan", http.StatusInternalServerError)
+// 		return
+// 	}
+// 	json.NewEncoder(w).Encode(map[string]string{"message": "Deleted successfully"})
+// }
 
 // func (h *PekerjaanService) GetAll(w http.ResponseWriter, r *http.Request) {
 // 	pekerjaan, err := h.repo.FindAllPekerjaan()
@@ -115,4 +135,40 @@ func (h *PekerjaanService) GetPekerjaan(w http.ResponseWriter, r *http.Request) 
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
+}
+
+
+func (s *PekerjaanService) SoftDeletePekerjaan(w http.ResponseWriter, r *http.Request) {
+    vars := mux.Vars(r)
+    pekerjaanID, _ := strconv.Atoi(vars["id"])
+
+    // Ambil user dari context (dimasukkan di middleware)
+    userVal := r.Context().Value("user")
+    if userVal == nil {
+        http.Error(w, "Unauthorized: user not found in context", http.StatusUnauthorized)
+        return
+    }
+
+    user := userVal.(models.User)
+
+    if user.Role == "admin" {
+        // Admin hapus semua pekerjaan berdasarkan alumni_id (query param)
+        alumniIDStr := r.URL.Query().Get("alumni_id")
+        alumniID, _ := strconv.Atoi(alumniIDStr)
+
+        if err := s.repo.SoftDeleteByAdmin(alumniID); err != nil {
+            http.Error(w, "Failed to soft delete pekerjaan (admin)", http.StatusInternalServerError)
+            return
+        }
+        json.NewEncoder(w).Encode(map[string]string{"message": "Semua riwayat pekerjaan alumni berhasil dihapus"})
+        return
+    }
+
+    // User biasa hanya boleh hapus pekerjaannya sendiri
+    if err := s.repo.SoftDeleteByUser(pekerjaanID, user.ID); err != nil {
+        http.Error(w, "Failed to soft delete pekerjaan (user)", http.StatusInternalServerError)
+        return
+    }
+
+    json.NewEncoder(w).Encode(map[string]string{"message": "Pekerjaan berhasil dihapus"})
 }

@@ -58,6 +58,38 @@ func (h *AuthService) Register(w http.ResponseWriter, r *http.Request) {
 
 
 // Login user
+// func (h *AuthService) Login(w http.ResponseWriter, r *http.Request) {
+// 	var req models.User
+// 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+// 		http.Error(w, "Invalid input", http.StatusBadRequest)
+// 		return
+// 	}
+
+// 	user, err := h.repo.GetByUsername(req.Username)
+// 	if err != nil {
+// 		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+// 		return
+// 	}
+
+// 	if bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)) != nil {
+// 		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+// 		return
+// 	}
+
+// 	claims := jwt.MapClaims{
+// 		"sub":  user.ID,
+// 		"role": user.Role,
+// 		"exp":  time.Now().Add(time.Hour * 24).Unix(),
+// 	}
+
+// 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+// 	secret := os.Getenv("JWT_SECRET")
+// 	t, _ := token.SignedString([]byte(secret))
+
+// 	json.NewEncoder(w).Encode(map[string]string{"token": t})
+// }
+
+// Login user
 func (h *AuthService) Login(w http.ResponseWriter, r *http.Request) {
 	var req models.User
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

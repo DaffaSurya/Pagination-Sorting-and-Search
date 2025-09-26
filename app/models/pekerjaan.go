@@ -16,4 +16,5 @@ type Pekerjaan struct {
 	Deskripsi       string    `json:"deskripsi_pekerjaan"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
+	IsDelete        *time.Time `json:"is_delete"`
 }

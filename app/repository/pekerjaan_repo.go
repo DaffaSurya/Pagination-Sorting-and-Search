@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 )
+
 type PekerjaanRepository interface {
 	FindByAlumni(alumniID int) ([]models.Pekerjaan, error)
 	// FindAllPekerjaan() ([]models.Pekerjaan, error)
@@ -12,6 +13,9 @@ type PekerjaanRepository interface {
 	Update(id int, p *models.Pekerjaan) error
 	Delete(id int) error
 	GetPekerjaan(search, sortBy, order string, page, limit int) ([]models.Pekerjaan, int, error)
+	SoftDeleteByAdmin(alumni_ID int) error
+	SoftDeleteByUser(Id int, alumni_id int) error
+	FindByPekerjaanID(id int) (*models.Pekerjaan, error)
 }
 
 type pekerjaanPostgres struct{ db *sql.DB }
@@ -21,7 +25,7 @@ func NewPekerjaanRepository(db *sql.DB) PekerjaanRepository {
 }
 
 func (r *pekerjaanPostgres) FindByAlumni(alumniID int) ([]models.Pekerjaan, error) {
-	rows, err := r.db.Query("SELECT id, alumni_id, nama, posisi FROM pekerjaan_alumni WHERE alumni_id=$1", alumniID)
+	rows, err := r.db.Query("SELECT id, alumni_id, nama_perusahaan, posisi_jabatan FROM pekerjaan_alumni WHERE alumni_id=$1 AND is_delete IS NULL", alumniID)
 	if err != nil {
 		return nil, err
 	}
@@ -36,9 +40,21 @@ func (r *pekerjaanPostgres) FindByAlumni(alumniID int) ([]models.Pekerjaan, erro
 	return list, nil
 }
 
+func (r *pekerjaanPostgres) FindByPekerjaanID(id int) (*models.Pekerjaan, error) {
+	var p models.Pekerjaan
+	err := r.db.QueryRow("SELECT id, nama_perusahaan, posisi_jabatan FROM pekerjaan_alumni WHERE id=$1", id).
+		Scan(&p.ID, &p.Nama_Perusahaan, &p.Posisi_jabatan)
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
 func (r *pekerjaanPostgres) Create(p *models.Pekerjaan) error {
-	_, err := r.db.Exec("INSERT INTO pekerjaan_alumni(alumni_id,nama_perusahaan, posisi_jabatan, bidang_industri, lokasi_kerja, gaji_range, tanggal_mulai_kerja, tanggal_selesai_kerja, status_pekerjaan, created_at, updated_at) VALUES($1,$2,$3, $4, $5, $6, $7, $8, $9, $10, $11)",
-		p.Alumni_ID, p.Nama_Perusahaan, p.Posisi_jabatan, p.Bidang_industri, p.Lokasi_kerja, p.Gaji_range, p.Tanggal_kerja, p.Tanggal_selesai, p.Status, p.CreatedAt, p.UpdatedAt)
+	_, err := r.db.Exec(
+		"INSERT INTO pekerjaan_alumni(alumni_id,nama_perusahaan, posisi_jabatan, bidang_industri, lokasi_kerja, gaji_range, tanggal_mulai_kerja, tanggal_selesai_kerja, status_pekerjaan, created_at, updated_at) VALUES($1,$2,$3, $4, $5, $6, $7, $8, $9, $10, $11)",
+		p.Alumni_ID, p.Nama_Perusahaan, p.Posisi_jabatan, p.Bidang_industri, p.Lokasi_kerja, p.Gaji_range, p.Tanggal_kerja, p.Tanggal_selesai, p.Status, p.CreatedAt, p.UpdatedAt,
+	)
 	return err
 }
 
@@ -51,7 +67,6 @@ func (r *pekerjaanPostgres) Delete(id int) error {
 	_, err := r.db.Exec("DELETE FROM pekerjaan_alumni WHERE id=$1", id)
 	return err
 }
-
 
 func (r *pekerjaanPostgres) GetPekerjaan(search, sortBy, order string, page, limit int) ([]models.Pekerjaan, int, error) {
 	var Pekerjaan []models.Pekerjaan
@@ -140,4 +155,23 @@ func (r *pekerjaanPostgres) GetPekerjaan(search, sortBy, order string, page, lim
 
 	return Pekerjaan, total, nil
 }
- 
+
+// Soft delete by Admin
+func (r *pekerjaanPostgres) SoftDeleteByAdmin(alumniID int) error {
+	_, err := r.db.Exec(`
+		UPDATE pekerjaan_alumni 
+		SET is_delete = NOW() 
+		WHERE alumni_id = $1 AND is_delete IS NULL
+	`, alumniID)
+	return err
+}
+
+// Soft delete by User
+func (r *pekerjaanPostgres) SoftDeleteByUser(pekerjaanID, userID int) error {
+	_, err := r.db.Exec(`
+		UPDATE pekerjaan_alumni 
+		SET is_delete = NOW() 
+		WHERE id = $1 AND alumni_id = $2 AND is_delete IS NULL
+	`, pekerjaanID, userID)
+	return err
+}

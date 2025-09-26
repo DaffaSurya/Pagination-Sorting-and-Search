@@ -7,6 +7,9 @@ import (
 
 	"crud-app/app/models"
 	"crud-app/app/repository"
+
+	"github.com/gorilla/mux"
+	// "github.com/gorilla/mux"
 )
 
 type UserService struct {
@@ -16,6 +19,7 @@ type UserService struct {
 func NewUserHandler(repo repository.UserRepository) *UserService {
 	return &UserService{Repo: repo}
 }
+
 
 func (h *UserService) GetUsers(w http.ResponseWriter, r *http.Request) {
 	// Ambil query params
@@ -62,4 +66,15 @@ func (h *UserService) GetUsers(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(response)
+}
+
+func (h *UserService) SoftDeleteUser(w http.ResponseWriter, r *http.Request) {
+    id, _ := strconv.Atoi(mux.Vars(r)["id"])
+
+    if err := h.Repo.SoftDelete(id); err != nil {
+        http.Error(w, "Failed to soft delete user", http.StatusInternalServerError)
+        return
+    }
+
+    json.NewEncoder(w).Encode(map[string]string{"message": "User soft deleted"})
 }
